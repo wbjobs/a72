@@ -16,11 +16,9 @@ public class FeignTraceInterceptor implements RequestInterceptor {
 
         if (traceData != null) {
             template.header(TraceContext.HEADER_TRACE_ID, traceData.getTraceId());
-            template.header(TraceContext.HEADER_CHAOS_COLOR, traceData.getChaosColor());
-            template.header(TraceContext.HEADER_SERVICE_HOP, String.valueOf(traceData.getServiceHop()));
 
-            log.debug("Feign request - headers set: traceId={}, color={}, hop={}",
-                    traceData.getTraceId(), traceData.getChaosColor(), traceData.getServiceHop());
+            log.debug("Feign request - traceId key set in header: {}, full context persisted to Redis",
+                    traceData.getTraceId());
         }
     }
 }

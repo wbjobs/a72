@@ -20,6 +20,7 @@
 
     <modules>
         <module>chaos-common</module>
+        <module>chaos-redis</module>
         <module>chaos-mybatis-interceptor</module>
         <module>service-a</module>
         <module>service-b</module>
@@ -47,6 +48,11 @@
             <dependency>
                 <groupId>com.chaos</groupId>
                 <artifactId>chaos-mybatis-interceptor</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.chaos</groupId>
+                <artifactId>chaos-redis</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

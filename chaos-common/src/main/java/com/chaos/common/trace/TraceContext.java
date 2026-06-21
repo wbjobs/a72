@@ -11,7 +11,13 @@ public class TraceContext {
     public static final String HEADER_CHAOS_COLOR = "X-Chaos-Color";
     public static final String HEADER_SERVICE_HOP = "X-Service-Hop";
 
+    private static volatile TraceStoreBridge traceStoreBridge;
+
     private TraceContext() {
+    }
+
+    public static void setTraceStoreBridge(TraceStoreBridge bridge) {
+        traceStoreBridge = bridge;
     }
 
     public static TraceData get() {
@@ -20,9 +26,16 @@ public class TraceContext {
 
     public static void set(TraceData traceData) {
         TRACE_DATA.set(traceData);
+        if (traceStoreBridge != null && traceData != null) {
+            traceStoreBridge.persistTraceData(traceData.getTraceId(), traceData);
+        }
     }
 
     public static void remove() {
+        TraceData data = TRACE_DATA.get();
+        if (traceStoreBridge != null && data != null) {
+            traceStoreBridge.persistTraceData(data.getTraceId(), data);
+        }
         TRACE_DATA.remove();
     }
 
@@ -39,15 +52,32 @@ public class TraceContext {
     public static void recordServiceCall(String serviceName, long startTime, long endTime, boolean success) {
         TraceData data = TRACE_DATA.get();
         if (data != null) {
-            data.addServiceCall(new ServiceCall(serviceName, startTime, endTime, success));
+            ServiceCall call = new ServiceCall(serviceName, startTime, endTime, success);
+            data.addServiceCall(call);
+            if (traceStoreBridge != null) {
+                traceStoreBridge.appendServiceCall(data.getTraceId(), call);
+                traceStoreBridge.updateServiceStatus(data.getTraceId(), serviceName,
+                        success ? "COMPLETED" : "FAILED", endTime);
+            }
         }
     }
 
     public static void recordDatabaseOperation(String tableName, String operation, Object rowId) {
         TraceData data = TRACE_DATA.get();
         if (data != null) {
-            data.addDatabaseOperation(new DatabaseOperation(tableName, operation, rowId, data.getChaosColor()));
+            DatabaseOperation op = new DatabaseOperation(tableName, operation, rowId, data.getChaosColor());
+            data.addDatabaseOperation(op);
+            if (traceStoreBridge != null) {
+                traceStoreBridge.appendDatabaseOperation(data.getTraceId(), op);
+            }
         }
+    }
+
+    public static TraceData loadFromStore(String traceId) {
+        if (traceStoreBridge != null) {
+            return traceStoreBridge.loadTraceData(traceId);
+        }
+        return null;
     }
 
     public static class TraceData {

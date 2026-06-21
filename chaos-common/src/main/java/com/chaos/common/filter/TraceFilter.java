@@ -33,6 +33,23 @@ public class TraceFilter implements Filter {
 
         try {
             String traceId = httpRequest.getHeader(TraceContext.HEADER_TRACE_ID);
+
+            TraceContext.TraceData traceData = null;
+
+            if (traceId != null && !traceId.isEmpty()) {
+                traceData = TraceContext.loadFromStore(traceId);
+                if (traceData != null) {
+                    log.debug("Loaded trace context from store - traceId: {}, color: {}, hop: {}",
+                            traceData.getTraceId(), traceData.getChaosColor(), traceData.getServiceHop());
+                    traceData.setServiceHop(traceData.getServiceHop() + 1);
+                    traceData.setOriginService(serviceName);
+                    TraceContext.set(traceData);
+                    chain.doFilter(request, response);
+                    return;
+                }
+            }
+
+            traceId = httpRequest.getHeader(TraceContext.HEADER_TRACE_ID);
             String chaosColor = httpRequest.getHeader(TraceContext.HEADER_CHAOS_COLOR);
             String hopStr = httpRequest.getHeader(TraceContext.HEADER_SERVICE_HOP);
 
@@ -56,7 +73,7 @@ public class TraceFilter implements Filter {
 
             serviceHop++;
 
-            TraceContext.TraceData traceData = new TraceContext.TraceData(
+            traceData = new TraceContext.TraceData(
                     traceId,
                     chaosColor,
                     serviceHop,

@@ -21,6 +21,10 @@
         </dependency>
         <dependency>
             <groupId>com.chaos</groupId>
+            <artifactId>chaos-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.chaos</groupId>
             <artifactId>chaos-mybatis-interceptor</artifactId>
         </dependency>
         <dependency>

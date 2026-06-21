@@ -4,6 +4,15 @@ spring:
   jackson:
     serialization:
       write-dates-as-timestamps: false
+  redis:
+    host: localhost
+    port: 6379
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 8
+        max-idle: 8
+        min-idle: 2
   datasource:
     url: jdbc:postgresql://localhost:5432/chaosdb
     username: chaosuser
@@ -14,6 +23,11 @@ spring:
       mode: always
       schema-locations: classpath:schema.sql
       continue-on-error: true
+
+chaos:
+  trace:
+    redis:
+      enabled: true
 
 mybatis-plus:
   configuration:

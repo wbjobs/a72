@@ -1,0 +1,8 @@
+com\chaos\redis\fallback\AsyncDiskPersister.class
+com\chaos\redis\store\TraceStore.class
+com\chaos\redis\bridge\RedisTraceStoreBridge.class
+com\chaos\redis\config\ChaosRedisAutoConfig.class
+com\chaos\redis\fallback\AsyncDiskPersister$1.class
+com\chaos\redis\store\RedisTraceStore.class
+com\chaos\redis\fallback\AsyncDiskPersister$LogEntry.class
+com\chaos\redis\fallback\LocalMemoryTraceStore.class
