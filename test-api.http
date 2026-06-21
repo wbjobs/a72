@@ -1,0 +1,51 @@
+### Chaos Testing Platform API Test Script
+
+### 1. Test basic flow - GET request
+GET http://localhost:8081/api/a/process?data=test123
+Accept: application/json
+
+### 2. Test create user flow
+POST http://localhost:8081/api/a/process
+Content-Type: application/json
+
+{
+  "action": "createUser",
+  "username": "chaos_user",
+  "email": "chaos@example.com",
+  "age": 28
+}
+
+### 3. Test create order flow
+POST http://localhost:8081/api/a/process
+Content-Type: application/json
+
+{
+  "action": "createOrder",
+  "userId": 1,
+  "productName": "Chaos Testing Product",
+  "amount": 99.99
+}
+
+### 4. Test list users flow
+GET http://localhost:8081/api/a/process?action=listUsers
+Accept: application/json
+
+### 5. Query trace by chaos color (replace with actual color)
+GET http://localhost:8084/api/trace/by-color/#FF5733
+Accept: application/json
+
+### 6. Query trace by trace id (replace with actual trace id)
+GET http://localhost:8084/api/trace/by-trace-id/TRACE-ABC123DEF456
+Accept: application/json
+
+### 7. Visualize trace
+GET http://localhost:8084/api/trace/visualize/#FF5733
+Accept: application/json
+
+### 8. Direct access to Service A hello endpoint
+GET http://localhost:8081/api/a/hello
+Accept: application/json
+
+### 9. Query affected rows by color directly from Service C
+GET http://localhost:8083/api/c/find/by-color?color=%23FF5733
+Accept: application/json

@@ -1,0 +1,12 @@
+com\chaos\servicec\service\TraceService.class
+com\chaos\servicec\entity\User.class
+com\chaos\servicec\mapper\UserMapper.class
+com\chaos\servicec\controller\TraceQueryController.class
+com\chaos\servicec\entity\TraceRecord.class
+com\chaos\servicec\ServiceCApplication.class
+com\chaos\servicec\mapper\TraceRecordMapper.class
+com\chaos\servicec\config\WebConfig.class
+com\chaos\servicec\interceptor\TraceResponseInterceptor.class
+com\chaos\servicec\controller\ServiceCController.class
+com\chaos\servicec\mapper\OrderMapper.class
+com\chaos\servicec\entity\Order.class

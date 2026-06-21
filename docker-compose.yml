@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: chaos-postgres
+    environment:
+      POSTGRES_DB: chaosdb
+      POSTGRES_USER: chaosuser
+      POSTGRES_PASSWORD: chaospass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chaosuser -d chaosdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - chaos-network
+
+volumes:
+  postgres_data:
+
+networks:
+  chaos-network:
+    driver: bridge

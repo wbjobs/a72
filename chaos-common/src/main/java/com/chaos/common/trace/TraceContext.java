@@ -1,0 +1,154 @@
+package com.chaos.common.trace;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class TraceContext {
+
+    private static final ThreadLocal<TraceData> TRACE_DATA = new ThreadLocal<>();
+
+    public static final String HEADER_TRACE_ID = "X-Trace-Id";
+    public static final String HEADER_CHAOS_COLOR = "X-Chaos-Color";
+    public static final String HEADER_SERVICE_HOP = "X-Service-Hop";
+
+    private TraceContext() {
+    }
+
+    public static TraceData get() {
+        return TRACE_DATA.get();
+    }
+
+    public static void set(TraceData traceData) {
+        TRACE_DATA.set(traceData);
+    }
+
+    public static void remove() {
+        TRACE_DATA.remove();
+    }
+
+    public static String getTraceId() {
+        TraceData data = TRACE_DATA.get();
+        return data != null ? data.getTraceId() : null;
+    }
+
+    public static String getChaosColor() {
+        TraceData data = TRACE_DATA.get();
+        return data != null ? data.getChaosColor() : null;
+    }
+
+    public static void recordServiceCall(String serviceName, long startTime, long endTime, boolean success) {
+        TraceData data = TRACE_DATA.get();
+        if (data != null) {
+            data.addServiceCall(new ServiceCall(serviceName, startTime, endTime, success));
+        }
+    }
+
+    public static void recordDatabaseOperation(String tableName, String operation, Object rowId) {
+        TraceData data = TRACE_DATA.get();
+        if (data != null) {
+            data.addDatabaseOperation(new DatabaseOperation(tableName, operation, rowId, data.getChaosColor()));
+        }
+    }
+
+    public static class TraceData {
+        private String traceId;
+        private String chaosColor;
+        private int serviceHop;
+        private String originService;
+        private List<ServiceCall> serviceCalls;
+        private List<DatabaseOperation> databaseOperations;
+
+        public TraceData() {
+            this.serviceCalls = new ArrayList<>();
+            this.databaseOperations = new ArrayList<>();
+        }
+
+        public TraceData(String traceId, String chaosColor, int serviceHop, String originService) {
+            this.traceId = traceId;
+            this.chaosColor = chaosColor;
+            this.serviceHop = serviceHop;
+            this.originService = originService;
+            this.serviceCalls = new ArrayList<>();
+            this.databaseOperations = new ArrayList<>();
+        }
+
+        public void addServiceCall(ServiceCall call) {
+            this.serviceCalls.add(call);
+        }
+
+        public void addDatabaseOperation(DatabaseOperation op) {
+            this.databaseOperations.add(op);
+        }
+
+        public String getTraceId() { return traceId; }
+        public void setTraceId(String traceId) { this.traceId = traceId; }
+        public String getChaosColor() { return chaosColor; }
+        public void setChaosColor(String chaosColor) { this.chaosColor = chaosColor; }
+        public int getServiceHop() { return serviceHop; }
+        public void setServiceHop(int serviceHop) { this.serviceHop = serviceHop; }
+        public String getOriginService() { return originService; }
+        public void setOriginService(String originService) { this.originService = originService; }
+        public List<ServiceCall> getServiceCalls() { return serviceCalls; }
+        public void setServiceCalls(List<ServiceCall> serviceCalls) { this.serviceCalls = serviceCalls; }
+        public List<DatabaseOperation> getDatabaseOperations() { return databaseOperations; }
+        public void setDatabaseOperations(List<DatabaseOperation> databaseOperations) { this.databaseOperations = databaseOperations; }
+    }
+
+    public static class ServiceCall {
+        private String serviceName;
+        private long startTime;
+        private long endTime;
+        private long duration;
+        private boolean success;
+
+        public ServiceCall() {}
+
+        public ServiceCall(String serviceName, long startTime, long endTime, boolean success) {
+            this.serviceName = serviceName;
+            this.startTime = startTime;
+            this.endTime = endTime;
+            this.duration = endTime - startTime;
+            this.success = success;
+        }
+
+        public String getServiceName() { return serviceName; }
+        public void setServiceName(String serviceName) { this.serviceName = serviceName; }
+        public long getStartTime() { return startTime; }
+        public void setStartTime(long startTime) { this.startTime = startTime; }
+        public long getEndTime() { return endTime; }
+        public void setEndTime(long endTime) { this.endTime = endTime; this.duration = endTime - startTime; }
+        public long getDuration() { return duration; }
+        public boolean isSuccess() { return success; }
+        public void setSuccess(boolean success) { this.success = success; }
+    }
+
+    public static class DatabaseOperation {
+        private String tableName;
+        private String operation;
+        private Object rowId;
+        private String chaosColor;
+        private long timestamp;
+
+        public DatabaseOperation() {
+            this.timestamp = System.currentTimeMillis();
+        }
+
+        public DatabaseOperation(String tableName, String operation, Object rowId, String chaosColor) {
+            this.tableName = tableName;
+            this.operation = operation;
+            this.rowId = rowId;
+            this.chaosColor = chaosColor;
+            this.timestamp = System.currentTimeMillis();
+        }
+
+        public String getTableName() { return tableName; }
+        public void setTableName(String tableName) { this.tableName = tableName; }
+        public String getOperation() { return operation; }
+        public void setOperation(String operation) { this.operation = operation; }
+        public Object getRowId() { return rowId; }
+        public void setRowId(Object rowId) { this.rowId = rowId; }
+        public String getChaosColor() { return chaosColor; }
+        public void setChaosColor(String chaosColor) { this.chaosColor = chaosColor; }
+        public long getTimestamp() { return timestamp; }
+    }
+}

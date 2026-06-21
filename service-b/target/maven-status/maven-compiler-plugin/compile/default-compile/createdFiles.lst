@@ -1,0 +1,3 @@
+com\chaos\serviceb\ServiceBApplication.class
+com\chaos\serviceb\client\ServiceCClient.class
+com\chaos\serviceb\controller\ServiceBController.class

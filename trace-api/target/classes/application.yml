@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: trace-api
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+server:
+  port: 8084
+
+service:
+  c:
+    url: http://localhost:8083
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    com.chaos: DEBUG
+    org.springframework.web: INFO
