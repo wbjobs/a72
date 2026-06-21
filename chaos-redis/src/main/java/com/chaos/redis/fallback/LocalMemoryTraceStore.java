@@ -20,6 +20,7 @@ public class LocalMemoryTraceStore implements TraceStore {
     private final ConcurrentHashMap<String, TraceContext.TraceData> traceDataMap = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, List<TraceContext.ServiceCall>> serviceCallBuffer = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, List<TraceContext.DatabaseOperation>> dbOpBuffer = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, List<TraceContext.LogSnippet>> logBuffer = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Map<String, String>> serviceStatusMap = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, List<String>> colorIndex = new ConcurrentHashMap<>();
 
@@ -55,6 +56,13 @@ public class LocalMemoryTraceStore implements TraceStore {
                     data.addDatabaseOperation(op);
                 }
             }
+
+            List<TraceContext.LogSnippet> bufferedLogs = logBuffer.get(traceId);
+            if (bufferedLogs != null) {
+                for (TraceContext.LogSnippet log : bufferedLogs) {
+                    data.addLogSnippet(log);
+                }
+            }
         }
 
         return data;
@@ -68,6 +76,11 @@ public class LocalMemoryTraceStore implements TraceStore {
     @Override
     public void appendDatabaseOperation(String traceId, TraceContext.DatabaseOperation databaseOperation) {
         dbOpBuffer.computeIfAbsent(traceId, k -> new ArrayList<>()).add(databaseOperation);
+    }
+
+    @Override
+    public void appendLogSnippet(String traceId, TraceContext.LogSnippet logSnippet) {
+        logBuffer.computeIfAbsent(traceId, k -> new ArrayList<>()).add(logSnippet);
     }
 
     @Override
@@ -90,6 +103,11 @@ public class LocalMemoryTraceStore implements TraceStore {
     }
 
     @Override
+    public List<TraceContext.TraceData> findActiveTraces() {
+        return loadAll();
+    }
+
+    @Override
     public boolean isAvailable() {
         return true;
     }
@@ -107,6 +125,7 @@ public class LocalMemoryTraceStore implements TraceStore {
         traceDataMap.clear();
         serviceCallBuffer.clear();
         dbOpBuffer.clear();
+        logBuffer.clear();
         serviceStatusMap.clear();
         colorIndex.clear();
     }
@@ -127,6 +146,7 @@ public class LocalMemoryTraceStore implements TraceStore {
             }
             serviceCallBuffer.remove(oldestKey);
             dbOpBuffer.remove(oldestKey);
+            logBuffer.remove(oldestKey);
             serviceStatusMap.remove(oldestKey);
             log.debug("Evicted oldest trace entry: {}", oldestKey);
         }

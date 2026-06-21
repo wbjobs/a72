@@ -13,9 +13,13 @@ public interface TraceStore {
 
     void appendDatabaseOperation(String traceId, TraceContext.DatabaseOperation databaseOperation);
 
+    void appendLogSnippet(String traceId, TraceContext.LogSnippet logSnippet);
+
     void updateServiceStatus(String traceId, String serviceName, String status, long timestamp);
 
     List<TraceContext.TraceData> findByChaosColor(String chaosColor);
+
+    List<TraceContext.TraceData> findActiveTraces();
 
     boolean isAvailable();
 

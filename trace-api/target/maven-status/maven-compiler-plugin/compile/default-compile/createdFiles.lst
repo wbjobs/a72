@@ -1,3 +1,4 @@
 com\chaos\traceapi\client\ServiceCClient.class
+com\chaos\traceapi\controller\AdminController.class
 com\chaos\traceapi\TraceApiApplication.class
 com\chaos\traceapi\controller\TraceController.class

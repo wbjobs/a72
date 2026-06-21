@@ -4,6 +4,9 @@ com\chaos\common\trace\TraceContext.class
 com\chaos\common\trace\ColorGenerator.class
 com\chaos\common\trace\TraceStoreBridge.class
 com\chaos\common\config\ChaosCommonAutoConfig.class
-com\chaos\common\interceptor\FeignTraceInterceptor.class
 com\chaos\common\filter\TraceFilter.class
+com\chaos\common\trace\TraceContext$FaultType.class
+com\chaos\common\trace\TraceContext$FaultInstruction.class
+com\chaos\common\interceptor\FeignTraceInterceptor.class
 com\chaos\common\trace\TraceContext$ServiceCall.class
+com\chaos\common\trace\TraceContext$LogSnippet.class

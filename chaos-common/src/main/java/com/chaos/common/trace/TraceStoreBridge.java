@@ -10,5 +10,7 @@ public interface TraceStoreBridge {
 
     void appendDatabaseOperation(String traceId, TraceContext.DatabaseOperation databaseOperation);
 
+    void appendLogSnippet(String traceId, TraceContext.LogSnippet logSnippet);
+
     void updateServiceStatus(String traceId, String serviceName, String status, long timestamp);
 }

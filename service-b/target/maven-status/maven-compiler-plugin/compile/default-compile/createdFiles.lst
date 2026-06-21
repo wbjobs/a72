@@ -1,3 +1,5 @@
 com\chaos\serviceb\ServiceBApplication.class
+com\chaos\serviceb\aspect\FaultInjectionAspect.class
+com\chaos\serviceb\aspect\FaultInjectionAspect$1.class
 com\chaos\serviceb\client\ServiceCClient.class
 com\chaos\serviceb\controller\ServiceBController.class

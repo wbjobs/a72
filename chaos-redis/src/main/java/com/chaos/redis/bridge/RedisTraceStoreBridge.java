@@ -63,6 +63,15 @@ public class RedisTraceStoreBridge implements TraceStoreBridge {
     }
 
     @Override
+    public void appendLogSnippet(String traceId, TraceContext.LogSnippet logSnippet) {
+        try {
+            traceStore.appendLogSnippet(traceId, logSnippet);
+        } catch (Exception e) {
+            log.error("Failed to append log snippet - traceId: {}", traceId, e);
+        }
+    }
+
+    @Override
     public void updateServiceStatus(String traceId, String serviceName, String status, long timestamp) {
         try {
             traceStore.updateServiceStatus(traceId, serviceName, status, timestamp);

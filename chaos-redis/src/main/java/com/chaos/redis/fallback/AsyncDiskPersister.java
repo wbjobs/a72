@@ -71,6 +71,10 @@ public class AsyncDiskPersister {
         enqueue(entry);
     }
 
+    public void persistLogSnippet(String traceId, TraceContext.LogSnippet logSnippet) {
+        enqueue("LOG_SNIPPET", traceId, logSnippet);
+    }
+
     public void shutdown() {
         running = false;
         writerExecutor.shutdown();

@@ -9,8 +9,11 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.redis.core.Cursor;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.HashOperations;
+import org.springframework.data.redis.core.RedisCallback;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -26,7 +29,11 @@ public class RedisTraceStore implements TraceStore {
     private static final String KEY_PREFIX = "chaos:trace:";
     private static final String COLOR_INDEX_PREFIX = "chaos:color:";
     private static final String SERVICE_STATUS_PREFIX = "chaos:status:";
+    private static final String ACTIVE_TRACES_KEY = "chaos:active-traces";
+    private static final String STREAM_LOGS = "chaos:stream:logs";
+    private static final String STREAM_TOPOLOGY = "chaos:stream:topology";
     private static final long TRACE_TTL_HOURS = 24;
+    private static final long ACTIVE_TRACE_TTL_SECONDS = 300;
 
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
@@ -66,6 +73,9 @@ public class RedisTraceStore implements TraceStore {
             fields.put("serviceHop", String.valueOf(traceData.getServiceHop()));
             fields.put("originService", traceData.getOriginService());
             fields.put("data", dataJson);
+            if (traceData.getFaultInstruction() != null) {
+                fields.put("faultType", traceData.getFaultInstruction().getFaultType().name());
+            }
 
             hashOps.putAll(key, fields);
             redisTemplate.expire(key, TRACE_TTL_HOURS, TimeUnit.HOURS);
@@ -73,6 +83,11 @@ public class RedisTraceStore implements TraceStore {
             String colorKey = COLOR_INDEX_PREFIX + traceData.getChaosColor();
             redisTemplate.opsForSet().add(colorKey, traceId);
             redisTemplate.expire(colorKey, TRACE_TTL_HOURS, TimeUnit.HOURS);
+
+            redisTemplate.opsForZSet().add(ACTIVE_TRACES_KEY, traceId, System.currentTimeMillis());
+            redisTemplate.expire(ACTIVE_TRACES_KEY, ACTIVE_TRACE_TTL_SECONDS, TimeUnit.SECONDS);
+
+            publishTopologyUpdate(traceId, traceData);
 
             markRedisAvailable();
             log.debug("Trace data saved to Redis - traceId: {}, color: {}", traceId, traceData.getChaosColor());
@@ -168,6 +183,31 @@ public class RedisTraceStore implements TraceStore {
     }
 
     @Override
+    public void appendLogSnippet(String traceId, TraceContext.LogSnippet logSnippet) {
+        if (!shouldTryRedis()) {
+            fallback.appendLogSnippet(traceId, logSnippet);
+            diskPersister.persistLogSnippet(traceId, logSnippet);
+            return;
+        }
+
+        try {
+            TraceContext.TraceData traceData = loadTraceData(traceId);
+            if (traceData != null) {
+                traceData.addLogSnippet(logSnippet);
+                saveTraceData(traceId, traceData);
+            }
+
+            publishLogStream(traceId, logSnippet);
+
+            markRedisAvailable();
+        } catch (Exception e) {
+            markRedisFailed();
+            fallback.appendLogSnippet(traceId, logSnippet);
+            diskPersister.persistLogSnippet(traceId, logSnippet);
+        }
+    }
+
+    @Override
     public void updateServiceStatus(String traceId, String serviceName, String status, long timestamp) {
         if (!shouldTryRedis()) {
             fallback.updateServiceStatus(traceId, serviceName, status, timestamp);
@@ -219,6 +259,33 @@ public class RedisTraceStore implements TraceStore {
     }
 
     @Override
+    public List<TraceContext.TraceData> findActiveTraces() {
+        if (!shouldTryRedis()) {
+            return fallback.loadAll();
+        }
+
+        try {
+            long threshold = System.currentTimeMillis() - ACTIVE_TRACE_TTL_SECONDS * 1000;
+            Set<String> traceIds = redisTemplate.opsForZSet().rangeByScore(ACTIVE_TRACES_KEY, threshold, Double.MAX_VALUE);
+
+            List<TraceContext.TraceData> results = new ArrayList<>();
+            if (traceIds != null) {
+                for (String traceId : traceIds) {
+                    TraceContext.TraceData data = loadTraceData(traceId);
+                    if (data != null) {
+                        results.add(data);
+                    }
+                }
+            }
+            markRedisAvailable();
+            return results;
+        } catch (Exception e) {
+            markRedisFailed();
+            return fallback.loadAll();
+        }
+    }
+
+    @Override
     public boolean isAvailable() {
         return redisAvailable;
     }
@@ -228,6 +295,38 @@ public class RedisTraceStore implements TraceStore {
         return redisAvailable ? "REDIS" : "LOCAL_MEMORY+FALLBACK";
     }
 
+    private void publishTopologyUpdate(String traceId, TraceContext.TraceData traceData) {
+        try {
+            Map<String, String> streamData = new HashMap<>();
+            streamData.put("traceId", traceId);
+            streamData.put("chaosColor", traceData.getChaosColor());
+            streamData.put("serviceHop", String.valueOf(traceData.getServiceHop()));
+            streamData.put("originService", traceData.getOriginService());
+            streamData.put("timestamp", String.valueOf(System.currentTimeMillis()));
+            streamData.put("serviceCount", String.valueOf(traceData.getServiceCalls().size()));
+            if (traceData.getFaultInstruction() != null) {
+                streamData.put("faultType", traceData.getFaultInstruction().getFaultType().name());
+            }
+            redisTemplate.opsForStream().add(STREAM_TOPOLOGY, streamData);
+        } catch (Exception e) {
+            log.debug("Failed to publish topology update", e);
+        }
+    }
+
+    private void publishLogStream(String traceId, TraceContext.LogSnippet snippet) {
+        try {
+            Map<String, String> streamData = new HashMap<>();
+            streamData.put("traceId", traceId);
+            streamData.put("level", snippet.getLevel());
+            streamData.put("service", snippet.getService());
+            streamData.put("message", snippet.getMessage());
+            streamData.put("timestamp", String.valueOf(snippet.getTimestamp()));
+            redisTemplate.opsForStream().add(STREAM_LOGS, streamData);
+        } catch (Exception e) {
+            log.debug("Failed to publish log stream", e);
+        }
+    }
+
     private boolean shouldTryRedis() {
         if (redisAvailable) {
             return true;
@@ -235,7 +334,7 @@ public class RedisTraceStore implements TraceStore {
         long elapsed = System.currentTimeMillis() - lastFailureTime;
         if (elapsed > RETRY_INTERVAL_MS) {
             try {
-                String result = redisTemplate.execute((org.springframework.data.redis.core.RedisCallback<String>) connection -> {
+                String result = redisTemplate.execute((RedisCallback<String>) connection -> {
                     return connection.ping();
                 });
                 if (result != null) {

@@ -49,6 +49,29 @@ public class TraceContext {
         return data != null ? data.getChaosColor() : null;
     }
 
+    public static FaultInstruction getFaultInstruction() {
+        TraceData data = TRACE_DATA.get();
+        return data != null ? data.getFaultInstruction() : null;
+    }
+
+    public static void setFaultInstruction(FaultInstruction instruction) {
+        TraceData data = TRACE_DATA.get();
+        if (data != null) {
+            data.setFaultInstruction(instruction);
+        }
+    }
+
+    public static void addLogSnippet(String level, String service, String message) {
+        TraceData data = TRACE_DATA.get();
+        if (data != null) {
+            LogSnippet snippet = new LogSnippet(level, service, message);
+            data.addLogSnippet(snippet);
+            if (traceStoreBridge != null) {
+                traceStoreBridge.appendLogSnippet(data.getTraceId(), snippet);
+            }
+        }
+    }
+
     public static void recordServiceCall(String serviceName, long startTime, long endTime, boolean success) {
         TraceData data = TRACE_DATA.get();
         if (data != null) {
@@ -85,12 +108,15 @@ public class TraceContext {
         private String chaosColor;
         private int serviceHop;
         private String originService;
+        private FaultInstruction faultInstruction;
         private List<ServiceCall> serviceCalls;
         private List<DatabaseOperation> databaseOperations;
+        private List<LogSnippet> logSnippets;
 
         public TraceData() {
             this.serviceCalls = new ArrayList<>();
             this.databaseOperations = new ArrayList<>();
+            this.logSnippets = new ArrayList<>();
         }
 
         public TraceData(String traceId, String chaosColor, int serviceHop, String originService) {
@@ -100,6 +126,7 @@ public class TraceContext {
             this.originService = originService;
             this.serviceCalls = new ArrayList<>();
             this.databaseOperations = new ArrayList<>();
+            this.logSnippets = new ArrayList<>();
         }
 
         public void addServiceCall(ServiceCall call) {
@@ -110,6 +137,13 @@ public class TraceContext {
             this.databaseOperations.add(op);
         }
 
+        public void addLogSnippet(LogSnippet snippet) {
+            this.logSnippets.add(snippet);
+            if (this.logSnippets.size() > 100) {
+                this.logSnippets.remove(0);
+            }
+        }
+
         public String getTraceId() { return traceId; }
         public void setTraceId(String traceId) { this.traceId = traceId; }
         public String getChaosColor() { return chaosColor; }
@@ -118,10 +152,100 @@ public class TraceContext {
         public void setServiceHop(int serviceHop) { this.serviceHop = serviceHop; }
         public String getOriginService() { return originService; }
         public void setOriginService(String originService) { this.originService = originService; }
+        public FaultInstruction getFaultInstruction() { return faultInstruction; }
+        public void setFaultInstruction(FaultInstruction faultInstruction) { this.faultInstruction = faultInstruction; }
         public List<ServiceCall> getServiceCalls() { return serviceCalls; }
         public void setServiceCalls(List<ServiceCall> serviceCalls) { this.serviceCalls = serviceCalls; }
         public List<DatabaseOperation> getDatabaseOperations() { return databaseOperations; }
         public void setDatabaseOperations(List<DatabaseOperation> databaseOperations) { this.databaseOperations = databaseOperations; }
+        public List<LogSnippet> getLogSnippets() { return logSnippets; }
+        public void setLogSnippets(List<LogSnippet> logSnippets) { this.logSnippets = logSnippets; }
+    }
+
+    public enum FaultType {
+        DELAY, EXCEPTION, EMPTY_RESPONSE, NONE
+    }
+
+    public static class FaultInstruction {
+        private FaultType faultType;
+        private long delayMs;
+        private String exceptionClass;
+        private String exceptionMessage;
+        private String targetService;
+        private boolean enabled;
+
+        public FaultInstruction() {
+            this.faultType = FaultType.NONE;
+            this.enabled = false;
+        }
+
+        public FaultInstruction(FaultType faultType, String targetService) {
+            this.faultType = faultType;
+            this.targetService = targetService;
+            this.enabled = true;
+        }
+
+        public static FaultInstruction delay(long delayMs, String targetService) {
+            FaultInstruction f = new FaultInstruction(FaultType.DELAY, targetService);
+            f.delayMs = delayMs;
+            return f;
+        }
+
+        public static FaultInstruction exception(String exceptionClass, String message, String targetService) {
+            FaultInstruction f = new FaultInstruction(FaultType.EXCEPTION, targetService);
+            f.exceptionClass = exceptionClass;
+            f.exceptionMessage = message;
+            return f;
+        }
+
+        public static FaultInstruction emptyResponse(String targetService) {
+            return new FaultInstruction(FaultType.EMPTY_RESPONSE, targetService);
+        }
+
+        public boolean shouldTriggerForService(String serviceName) {
+            return enabled && faultType != FaultType.NONE
+                    && (targetService == null || targetService.equals(serviceName));
+        }
+
+        public FaultType getFaultType() { return faultType; }
+        public void setFaultType(FaultType faultType) { this.faultType = faultType; }
+        public long getDelayMs() { return delayMs; }
+        public void setDelayMs(long delayMs) { this.delayMs = delayMs; }
+        public String getExceptionClass() { return exceptionClass; }
+        public void setExceptionClass(String exceptionClass) { this.exceptionClass = exceptionClass; }
+        public String getExceptionMessage() { return exceptionMessage; }
+        public void setExceptionMessage(String exceptionMessage) { this.exceptionMessage = exceptionMessage; }
+        public String getTargetService() { return targetService; }
+        public void setTargetService(String targetService) { this.targetService = targetService; }
+        public boolean isEnabled() { return enabled; }
+        public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    }
+
+    public static class LogSnippet {
+        private String level;
+        private String service;
+        private String message;
+        private long timestamp;
+
+        public LogSnippet() {
+            this.timestamp = System.currentTimeMillis();
+        }
+
+        public LogSnippet(String level, String service, String message) {
+            this.level = level;
+            this.service = service;
+            this.message = message;
+            this.timestamp = System.currentTimeMillis();
+        }
+
+        public String getLevel() { return level; }
+        public void setLevel(String level) { this.level = level; }
+        public String getService() { return service; }
+        public void setService(String service) { this.service = service; }
+        public String getMessage() { return message; }
+        public void setMessage(String message) { this.message = message; }
+        public long getTimestamp() { return timestamp; }
+        public void setTimestamp(long timestamp) { this.timestamp = timestamp; }
     }
 
     public static class ServiceCall {
